@@ -125,7 +125,8 @@ jobs:
       run: |
         cd ${{ steps.pwd.outputs.workspace-folder }}/fox_${{ github.event.inputs.MANIFEST_BRANCH }}
         set +e
-        source build/envsetup.sh
+        source  build/envsetup.sh
+        print_lunch_menu
         export ALLOW_MISSING_DEPENDENCIES=true
         set -e
         rm -rf /home/runner/work/Action-Recovery-Builder/Action-Recovery-Builder/workspace/fox_12.1/out

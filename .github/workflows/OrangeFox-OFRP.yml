@@ -107,25 +107,39 @@ jobs:
         git clone ${{ github.event.inputs.DEVICE_TREE_URL }} -b ${{ github.event.inputs.DEVICE_TREE_BRANCH }} ./${{ github.event.inputs.DEVICE_PATH }}
       working-directory: ${{ steps.pwd.outputs.workspace-folder }}
 
-    - name: Patch keymaster vars (OrangeFox fix)
-      run: |
+    -  name: Patch keymaster vars (OrangeFox fix)
+       run: |
         cd ${{ steps.pwd.outputs.workspace-folder }}/fox_${{ github.event.inputs.MANIFEST_BRANCH }}
-        B=$(find device -name "BoardConfigCommon.mk" -path "*mt6789*" | head -n 1)
-        echo ">>> BoardConfigCommon.mk: $B"
-        if [ -z "$B" ]; then
-          echo ">>> FILE NOT FOUND"
-          find device -name "BoardConfig*.mk" || true
-          exit 1
-        fi
-        if grep -q "TW_FORCE_KEYMASTER_VER" "$B" && ! grep -q "OF_DEFAULT_KEYMASTER_VERSION" "$B"; then
-          echo 'OF_DEFAULT_KEYMASTER_VERSION := 4.1' >> "$B"
-          echo ">>> APPENDED to $B"
-        else
-          echo ">>> ALREADY SET OR FLAG ABSENT"
-        fi
-        grep -n "TW_FORCE_KEYMASTER_VER\|OF_DEFAULT_KEYMASTER_VERSION" "$B"
-      working-directory: ${{ steps.pwd.outputs.workspace-folder }}
+        echo ">>> Содержимое device/:"
+        ls device/ || true
 
+        # 1. Если общего дерева mt6789-common нет — клонируем его
+        if [ ! -d device/transsion/mt6789-common ]; then
+          echo ">>> mt6789-common отсутствует — клонирую"
+          git clone https://github.com/transsion-mt6789-recovery/twrp-device_transsion_mt6789-common \
+            -b fox_12.1-tranos15 device/transsion/mt6789-common
+        else
+          echo ">>> mt6789-common на месте"
+        fi
+
+        # 2. Ищем файл с TW_FORCE_KEYMASTER_VER и дописываем версию рядом
+        HIT=$(grep -rl "TW_FORCE_KEYMASTER_VER" --include="*.mk" device 2>/dev/null | head -n 1)
+        echo ">>> Файл с флагом: $HIT"
+        if [ -n "$HIT" ]; then
+          if ! grep -q "OF_DEFAULT_KEYMASTER_VERSION" "$HIT"; then
+            echo 'OF_DEFAULT_KEYMASTER_VERSION := 4.1' >> "$HIT"
+            echo ">>> APPENDED to $HIT"
+          else
+            echo ">>> ALREADY SET"
+          fi
+          grep -n "TW_FORCE_KEYMASTER_VER\|OF_DEFAULT_KEYMASTER_VERSION" "$HIT"
+        else
+          echo ">>> Флаг не найден — добавляю переменную в BoardConfig устройства"
+          B=device/infinix/Infinix-X6833B/BoardConfig.mk
+          echo 'OF_DEFAULT_KEYMASTER_VERSION := 4.1' >> "$B"
+          grep -n "OF_DEFAULT_KEYMASTER_VERSION" "$B"
+        fi
+       working-directory: ${{ steps.pwd.outputs.workspace-folder }}
     - name: Set Swap Space
       uses: pierotofy/set-swap-space@master
       with:

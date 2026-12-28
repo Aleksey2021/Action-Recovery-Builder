@@ -107,11 +107,9 @@ jobs:
         git clone ${{ github.event.inputs.DEVICE_TREE_URL }} -b ${{ github.event.inputs.DEVICE_TREE_BRANCH }} ./${{ github.event.inputs.DEVICE_PATH }}
       working-directory: ${{ steps.pwd.outputs.workspace-folder }}
 
-    -  name: Patch keymaster vars (OrangeFox fix)
-       run: |
+    - name: Patch keymaster vars (OrangeFox fix)
+      run: |
         cd ${{ steps.pwd.outputs.workspace-folder }}/fox_${{ github.event.inputs.MANIFEST_BRANCH }}
-        echo ">>> Содержимое device/:"
-        ls device/ || true
 
         # 1. Если общего дерева mt6789-common нет — клонируем его
         if [ ! -d device/transsion/mt6789-common ]; then
@@ -139,7 +137,8 @@ jobs:
           echo 'OF_DEFAULT_KEYMASTER_VERSION := 4.1' >> "$B"
           grep -n "OF_DEFAULT_KEYMASTER_VERSION" "$B"
         fi
-       working-directory: ${{ steps.pwd.outputs.workspace-folder }}
+      working-directory: ${{ steps.pwd.outputs.workspace-folder }}
+
     - name: Set Swap Space
       uses: pierotofy/set-swap-space@master
       with:
@@ -166,12 +165,9 @@ jobs:
         if [ -f "$F" ]; then
           sed -i '/gsi_keys\.mk/d' $F
           sed -i 's/call inherit-product, /call inherit-product-if-exists, /g' $F
-          grep -n "inherit-product" $F || true
         fi
-        # Цель: vendor_boot -> vendorboot, boot -> boot, recovery -> recovery
-        T=$(echo "${{ github.event.inputs.BUILD_TARGET }}" | tr -d '_')
-        echo ">>> Build target: ${T}image"
-        lunch ${{ github.event.inputs.MAKEFILE_NAME }}-eng && make clean && mka adbd "${T}image" -j$(nproc --all)
+        lunch ${{ github.event.inputs.MAKEFILE_NAME }}-eng && make clean && mka adbd vendorbootimage -j$(nproc --all)
+      working-directory: ${{ steps.pwd.outputs.workspace-folder }}
 
     - name: Check the output directory before uploading
       run: |
@@ -194,3 +190,4 @@ jobs:
           Target: ${{ github.event.inputs.BUILD_TARGET }}
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+

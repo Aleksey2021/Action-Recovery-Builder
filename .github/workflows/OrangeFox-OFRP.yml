@@ -8,7 +8,7 @@ on:
         required: true
         default: 'UNOFFICIAL'
         type: choice
-        options: 
+        options:
         - 'BETA'
         - 'UNOFFICIAL'
         - 'OFFICIAL'
@@ -69,12 +69,10 @@ jobs:
     permissions:
       contents: write
     steps:
- 
-    # You might want to Checkout your repo first, but not mandatory
+
     - name: Check Out
       uses: actions/checkout@v3
 
-    # Cleanup The Actions Workspace Using Custom Composite Run Actions
     - name: Cleanup
       uses: rokibhasansagar/slimhub_actions@main
 
@@ -109,11 +107,30 @@ jobs:
         git clone ${{ github.event.inputs.DEVICE_TREE_URL }} -b ${{ github.event.inputs.DEVICE_TREE_BRANCH }} ./${{ github.event.inputs.DEVICE_PATH }}
       working-directory: ${{ steps.pwd.outputs.workspace-folder }}
 
+    - name: Patch keymaster vars (OrangeFox fix)
+      run: |
+        cd ${{ steps.pwd.outputs.workspace-folder }}/fox_${{ github.event.inputs.MANIFEST_BRANCH }}
+        B=$(find device -name "BoardConfigCommon.mk" -path "*mt6789*" | head -n 1)
+        echo ">>> BoardConfigCommon.mk: $B"
+        if [ -z "$B" ]; then
+          echo ">>> FILE NOT FOUND"
+          find device -name "BoardConfig*.mk" || true
+          exit 1
+        fi
+        if grep -q "TW_FORCE_KEYMASTER_VER" "$B" && ! grep -q "OF_DEFAULT_KEYMASTER_VERSION" "$B"; then
+          echo 'OF_DEFAULT_KEYMASTER_VERSION := 4.1' >> "$B"
+          echo ">>> APPENDED to $B"
+        else
+          echo ">>> ALREADY SET OR FLAG ABSENT"
+        fi
+        grep -n "TW_FORCE_KEYMASTER_VER\|OF_DEFAULT_KEYMASTER_VERSION" "$B"
+      working-directory: ${{ steps.pwd.outputs.workspace-folder }}
+
     - name: Set Swap Space
       uses: pierotofy/set-swap-space@master
       with:
         swap-size-gb: 12
-        
+
     - name: Apply custom diff.patch
       if: github.event.inputs.APPLY_PATCH == 'yes'
       run: |
@@ -123,27 +140,21 @@ jobs:
 
     - name: Building recovery
       run: |
-          cd ${{ steps.pwd.outputs.workspace-folder }}/fox_${{ github.event.inputs.MANIFEST_BRANCH }}
-          set +e
-          source build/envsetup.sh
-          print_lunch_menu
-          export ALLOW_MISSING_DEPENDENCIES=true
-          set -e
-          rm -rf out
-          # Патч общего дерева mt6789-common под ветку 14.1
-          F=device/transsion/mt6789-common/common.mk
-          if [ -f "$F" ]; then
-            sed -i '/gsi_keys\.mk/d' $F
-            sed -i 's/call inherit-product, /call inherit-product-if-exists, /g' $F
-            grep -n "inherit-product" $F || true
-          fi
-          # Фикс keymaster: при TW_FORCE_KEYMASTER_VER нужна версия
-          B=device/transsion/mt6789-common/BoardConfigCommon.mk
-          if [ -f "$B" ] && ! grep -q "OF_DEFAULT_KEYMASTER_VERSION" "$B"; then
-            echo 'OF_DEFAULT_KEYMASTER_VERSION := 4.1' >> "$B"
-          fi
-          grep -n "TW_FORCE_KEYMASTER_VER\|OF_DEFAULT_KEYMASTER_VERSION" device/transsion/mt6789-common/BoardConfigCommon.mk || true
-          lunch ${{ github.event.inputs.MAKEFILE_NAME }}-eng && make clean && mka adbd ${{ github.event.inputs.BUILD_TARGET }}image -j$(nproc --all)
+        cd ${{ steps.pwd.outputs.workspace-folder }}/fox_${{ github.event.inputs.MANIFEST_BRANCH }}
+        set +e
+        source build/envsetup.sh
+        print_lunch_menu
+        export ALLOW_MISSING_DEPENDENCIES=true
+        set -e
+        rm -rf out
+        # Патч общего дерева mt6789-common под ветку 14.1
+        F=device/transsion/mt6789-common/common.mk
+        if [ -f "$F" ]; then
+          sed -i '/gsi_keys\.mk/d' $F
+          sed -i 's/call inherit-product, /call inherit-product-if-exists, /g' $F
+          grep -n "inherit-product" $F || true
+        fi
+        lunch ${{ github.event.inputs.MAKEFILE_NAME }}-eng && make clean && mka adbd ${{ github.event.inputs.BUILD_TARGET }}image -j$(nproc --all)
       working-directory: ${{ steps.pwd.outputs.workspace-folder }}
 
     - name: Check the output directory before uploading

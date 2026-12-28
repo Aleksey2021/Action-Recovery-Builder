@@ -139,6 +139,25 @@ jobs:
         fi
       working-directory: ${{ steps.pwd.outputs.workspace-folder }}
 
+    - name: Patch bootctrl deps
+      run: |
+        cd ${{ steps.pwd.outputs.workspace-folder }}/fox_${{ github.event.inputs.MANIFEST_BRANCH }}
+        P=device/transsion/mt6789-common/bootctrl/Android.bp
+        echo ">>> Содержимое $P:"
+        cat "$P" || { echo ">>> FILE NOT FOUND"; find device/transsion -name "Android.bp"; exit 1; }
+        # Добавляем libbase в shared_libs, если его там ещё нет
+        if ! grep -q '"libbase"' "$P"; then
+          sed -i 's/shared_libs: \[/shared_libs: [\n        "libbase",/' "$P"
+          echo ">>> libbase added to shared_libs"
+        fi
+        # Добавляем libfstab в static_libs, если его там ещё нет
+        if ! grep -q '"libfstab"' "$P"; then
+          sed -i 's/static_libs: \[/static_libs: [\n        "libfstab",/' "$P"
+          echo ">>> libfstab added to static_libs"
+        fi
+        grep -n "libbase\|libfstab" "$P"
+      working-directory: ${{ steps.pwd.outputs.workspace-folder }}
+
     - name: Set Swap Space
       uses: pierotofy/set-swap-space@master
       with:

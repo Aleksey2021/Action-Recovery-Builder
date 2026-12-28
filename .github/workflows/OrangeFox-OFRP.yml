@@ -168,8 +168,7 @@ jobs:
           sed -i 's/call inherit-product, /call inherit-product-if-exists, /g' $F
           grep -n "inherit-product" $F || true
         fi
-        lunch ${{ github.event.inputs.MAKEFILE_NAME }}-eng && make clean && mka adbd ${{ github.event.inputs.BUILD_TARGET }}image -j$(nproc --all)
-      working-directory: ${{ steps.pwd.outputs.workspace-folder }}
+        lunch ${{ github.event.inputs.MAKEFILE_NAME }}-eng && make clean && mka adbd $(echo ${{ github.event.inputs.BUILD_TARGET }} | tr -d '_')image -j$(nproc --all)      working-directory: ${{ steps.pwd.outputs.workspace-folder }}
 
     - name: Check the output directory before uploading
       run: |

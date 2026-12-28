@@ -185,6 +185,7 @@ jobs:
           sed -i '/gsi_keys\.mk/d' $F
           sed -i 's/call inherit-product, /call inherit-product-if-exists, /g' $F
         fi
+        export TW_INCLUDE_CRYPTO=false
         lunch ${{ github.event.inputs.MAKEFILE_NAME }}-eng && make clean && mka adbd vendorbootimage -j$(nproc --all)
       working-directory: ${{ steps.pwd.outputs.workspace-folder }}
 

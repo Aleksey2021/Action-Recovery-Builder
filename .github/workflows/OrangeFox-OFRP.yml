@@ -123,23 +123,27 @@ jobs:
 
     - name: Building recovery
       run: |
-        cd ${{ steps.pwd.outputs.workspace-folder }}/fox_${{ github.event.inputs.MANIFEST_BRANCH }}
-        set +e
-        source build/envsetup.sh
-        print_lunch_menu
-        export ALLOW_MISSING_DEPENDENCIES=true
-        set -e
-        rm -rf out
-
-        # Патч общего дерева mt6789-common под ветку 14.1
-        F=device/transsion/mt6789-common/common.mk
-        if [ -f "$F" ]; then
-          sed -i '/gsi_keys\.mk/d' $F
-          sed -i 's/call inherit-product, /call inherit-product-if-exists, /g' $F
-          grep -n "inherit-product" $F || true
-        fi
-
-        lunch ${{ github.event.inputs.MAKEFILE_NAME }}-eng && make clean && mka adbd ${{ github.event.inputs.BUILD_TARGET }}image -j$(nproc --all)
+          cd ${{ steps.pwd.outputs.workspace-folder }}/fox_${{ github.event.inputs.MANIFEST_BRANCH }}
+          set +e
+          source build/envsetup.sh
+          print_lunch_menu
+          export ALLOW_MISSING_DEPENDENCIES=true
+          set -e
+          rm -rf out
+          # Патч общего дерева mt6789-common под ветку 14.1
+          F=device/transsion/mt6789-common/common.mk
+          if [ -f "$F" ]; then
+            sed -i '/gsi_keys\.mk/d' $F
+            sed -i 's/call inherit-product, /call inherit-product-if-exists, /g' $F
+            grep -n "inherit-product" $F || true
+          fi
+          # Фикс keymaster: при TW_FORCE_KEYMASTER_VER нужна версия
+          B=device/transsion/mt6789-common/BoardConfigCommon.mk
+          if [ -f "$B" ] && ! grep -q "OF_DEFAULT_KEYMASTER_VERSION" "$B"; then
+            echo 'OF_DEFAULT_KEYMASTER_VERSION := 4.1' >> "$B"
+          fi
+          grep -n "TW_FORCE_KEYMASTER_VER\|OF_DEFAULT_KEYMASTER_VERSION" device/transsion/mt6789-common/BoardConfigCommon.mk || true
+          lunch ${{ github.event.inputs.MAKEFILE_NAME }}-eng && make clean && mka adbd ${{ github.event.inputs.BUILD_TARGET }}image -j$(nproc --all)
       working-directory: ${{ steps.pwd.outputs.workspace-folder }}
 
     - name: Check the output directory before uploading

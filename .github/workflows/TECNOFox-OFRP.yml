@@ -152,3 +152,4 @@ jobs:
           Target: ${{ github.event.inputs.BUILD_TARGET }}
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        FOX_VIRTUAL_AB_DEVICE: 1

@@ -27,7 +27,7 @@ on:
       DEVICE_TREE_URL:
         description: 'DEVICE_TREE_URL'
         required: true
-        default: 'https://github.com/Aleksey2021/tecno-spatk-10-pro'
+        default: 'https://github.com/Aleksey2021/tecno-spark-10-pro'
       DEVICE_TREE_BRANCH:
         description: 'DEVICE_TREE_BRANCH'
         required: true
